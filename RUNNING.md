@@ -252,8 +252,8 @@ Bump these together for each store submission:
   - `feature-graphic-1024x500.png`
   - `screenshots/phone/01…05` (5 phone screenshots, 1280×2600)
   - `play-store-listing.md` — every text field + questionnaire answer to paste
-  - `privacy-policy-el.md` — draft policy to publish on the website
-- A **public privacy policy URL** (mandatory). Publish `privacy-policy-el.md` on
+  - privacy policy: `app-previews/privacy-policy/privacy-policy-el.html` (+ `PUBLISHING.md`)
+- A **public privacy policy URL** (mandatory). Publish `app-previews/privacy-policy/privacy-policy-el.html` (see `PUBLISHING.md` there) on
   panoramapolihnitou.gr first; you cannot submit without the URL.
 
 **Recommended: Play App Signing.** Let Google manage the app signing key; you keep only
@@ -264,10 +264,12 @@ the *upload* key created in §3.2. This is the default when you create the app.
    **Greek (el-GR)**, app/game = App, free.
 2. Complete **Dashboard → Set up your app** using the answers in
    `app-previews/play-store/play-store-listing.md`: privacy policy URL, app
-   access (no login), **ads = No** (the Ads SDK is not linked in 1.0.0), content
-   rating questionnaire, target audience (18+), news-publisher details, and the
-   data safety form (**no data collected**, everything over HTTPS, bookmarks and
-   settings stay on the device).
+   access, **ads = No** (the Ads SDK is not linked), content rating questionnaire,
+   target audience (18+), news-publisher details, and the data safety form.
+   **From 1.1.0 the answers change.** *App access*: "Some functionality is
+   restricted"; give a demo access code. *Data safety*: declare Device or other IDs
+   (FCM, push) plus Photos, Audio and Other user-generated content (contributor
+   area only, optional, encrypted in transit). See `STORE-READINESS.md` §2.
 3. **Main store listing:** paste the short/full description and upload the icon,
    feature graphic and the 5 phone screenshots.
 4. **Release → Testing → Internal testing → Create release.**
@@ -281,8 +283,20 @@ the *upload* key created in §3.2. This is the default when you create the app.
 > **Every later upload** needs a higher `versionCode` in
 > `composeApp/build.gradle.kts` (§4.0). Google rejects a repeat of `versionCode 1`.
 
-**CLI alternative (CI):** use [`fastlane supply`](https://docs.fastlane.tools/actions/supply/)
-or the Google Play Developer API with a service account to upload AABs automatically.
+**CI (no Mac needed) — GitHub Actions → TestFlight:** `.github/workflows/ios-testflight.yml` runs
+`iosApp/fastlane/Fastfile` (lane `beta`) on a GitHub macOS runner.
+1. App Store Connect → Users and Access → Integrations → **Team Keys** → generate a key with
+   **Admin** access (needed to create the certificate, App IDs and profiles). Download the `.p8`
+   (once only) and note the Key ID and Issuer ID.
+2. `pip install cryptography pyjwt requests`, then
+   `python iosApp/fastlane/setup_signing.py AuthKey_XXXX.p8 <key id> <issuer id> <backup dir>`.
+   It creates an Apple Distribution certificate, backs up the `.p12` + password, and sets the six
+   repo secrets (`ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8`, `DIST_CERT_P12_B64`,
+   `DIST_CERT_PASSWORD`, `GOOGLE_SERVICE_INFO_PLIST_B64`). Re-run when the certificate expires (1 year).
+3. Trigger: push a tag (`git tag ios-1.1.0-1 && git push origin ios-1.1.0-1`) or, once the
+   workflow is on `main`, `gh workflow run ios-testflight.yml`.
+4. The build number is picked automatically (latest TestFlight build + 1). Bump
+   `MARKETING_VERSION` in `iosApp/Configuration/Config.xcconfig` for a new version.
 
 ---
 
@@ -309,8 +323,21 @@ or the Google Play Developer API with a service account to upload AABs automatic
 6. Attach the uploaded build to the version, submit for **App Review**. Approval
    typically takes ~24–48h; then release manually or automatically.
 
-**CLI alternative (CI):** [`fastlane deliver`](https://docs.fastlane.tools/actions/deliver/)
-or `xcrun altool`/`notarytool` for uploads.
+**CI (no Mac needed): GitHub Actions → TestFlight.** `.github/workflows/ios-testflight.yml`
+runs `iosApp/fastlane/Fastfile` (lane `beta`) on a GitHub macOS runner.
+1. App Store Connect → Users and Access → Integrations → **Team Keys** → generate a key with
+   **Admin** access (needed to create the certificate, App IDs and profiles). Download the
+   `.p8` (only possible once) and note the Key ID and Issuer ID.
+2. `pip install cryptography pyjwt requests`, then
+   `python iosApp/fastlane/setup_signing.py AuthKey_XXXX.p8 <key id> <issuer id> <backup dir>`.
+   It creates an Apple Distribution certificate, backs up the `.p12` + password, and sets the
+   six repo secrets (`ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8`, `DIST_CERT_P12_B64`,
+   `DIST_CERT_PASSWORD`, `GOOGLE_SERVICE_INFO_PLIST_B64`). Re-run when the certificate
+   expires (1 year).
+3. Trigger: push a tag (`git tag ios-1.1.0-1 && git push origin ios-1.1.0-1`) or, once the
+   workflow is on `main`, `gh workflow run ios-testflight.yml`.
+4. The build number is chosen automatically (latest TestFlight build + 1). For a new version,
+   bump `MARKETING_VERSION` in `iosApp/Configuration/Config.xcconfig` (app + widget share it).
 
 ---
 
@@ -365,7 +392,7 @@ keystore: missing config → feature silently skipped, not a crash).
    from Firebase Console → Messaging → New campaign (target: Topic).
 
 **Triggering a send from WordPress on publish:** see
-[`wordpress-integration/push-on-publish.php`](../wordpress-integration/push-on-publish.php)
+[`wordpress-integration/push-on-publish.php`](./wordpress-integration/push-on-publish.php)
 — a dependency-free PHP snippet (raw OpenSSL, no Composer needed) that hooks
 `transition_post_status` and calls the FCM HTTP v1 API. Install it via a
 [Code Snippets](https://wordpress.org/plugins/code-snippets/) plugin on the
@@ -378,6 +405,50 @@ refreshed roughly hourly. It fetches directly from the WordPress REST API
 (doesn't need the Firebase setup above) — nothing to configure, it just works
 once you build/run the `iosApp` scheme (the widget extension is embedded and
 built automatically as part of that target).
+
+**Tapping a notification opens the article.** The PHP snippet sends the post id
+as `post_id` in the FCM data payload. `MainActivity` (Android) and `AppDelegate`
+(iOS) pass it to `DeepLinks`, and the app fetches and opens the article after
+the splash.
+
+---
+
+## 4.5 Contributor area (password-gated uploads + YouTube live)
+
+Drawer → **ΣΥΝΕΡΓΑΤΕΣ → Περιοχή συνεργατών**. With a valid access code a
+contributor can:
+- send **text + photos (camera or library) + voice recordings** to the newsroom,
+  choosing **Σύνταξη** (stored in WordPress admin) or **Email**;
+- **broadcast live** to the channel's YouTube stream (partners with the `live` role only).
+
+The backend is the **WordPress plugin** in
+[`wordpress-integration/panorama-partners/`](./wordpress-integration/panorama-partners/README.md):
+partners, their passwords and roles, the newsroom mailbox and the YouTube stream
+key are all managed in WordPress admin → **Συνεργάτες**. Nothing secret is in
+the app, and adding or revoking a partner needs no app release.
+
+**Setup:** install and configure the plugin (README, ≈5 min). The app calls
+`ContributorConfig.ENDPOINT_URL` = `https://panoramapolihnitou.gr/wp-json/panorama/v1/contributor`
+(`composeApp/src/commonMain/.../data/remote/ContributorApi.kt`).
+
+| Piece | Android | iOS |
+|---|---|---|
+| Camera photo | `TakePicture` + FileProvider (`res/xml/file_paths.xml`) | `UIImagePickerController` |
+| Library | Photo Picker (no storage permission) | `PHPickerViewController` (no permission) |
+| Voice | `MediaRecorder`, AAC 64 kbps mono `.m4a` | `AVAudioRecorder`, same format |
+| Live (RTMPS → YouTube) | RootEncoder 2.5.9 (JitPack) | HaishinKit 2.2.5 (SwiftPM, `HaishinKit` + `RTMPHaishinKit`) via `iosApp/iosApp/LiveStreamBridge.swift` |
+
+Photos are downscaled to 2048 px JPEG (metadata, including GPS, is stripped).
+One submission is capped at 18 MB.
+
+**Why RootEncoder 2.5.9 and not newer:** 2.7+ is compiled with Kotlin 2.2–2.4,
+which this project's Kotlin 2.1 can't read, and 2.6.x depends on Ktor 2, which
+clashes with the app's Ktor 3. If you upgrade Kotlin, revisit this pin. Ktor is
+pinned to 3.1.1 to match what RootEncoder brings in.
+
+**iOS note:** the Swift bridge exists because HaishinKit has no Objective-C API.
+HaishinKit is on `2.2.x`: Xcode 26's Swift compiler crashes building 1.9.9 in
+Release, and 1.9.9 was the last 1.x release.
 
 ---
 

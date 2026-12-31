@@ -5,6 +5,88 @@ behind the key decisions. Newest entries at the top.
 
 ---
 
+## 2026-10-26 — Play release build 1.1.0 (versionCode 2)
+
+- **New upload key** `upload-keystore-2026-10.jks` (alias `panorama`, RSA 2048, valid
+  to 2054, SHA-256 `8A:AA:A0:05:…:32:4D`). The July `release-keystore.jks` and its
+  `keystore.properties` were no longer anywhere on this machine. The password is only in
+  `keystore.properties` (gitignored). Back up both. `dist/upload_certificate.pem` is
+  what Play Console asks for in an upload-key reset.
+- `bundleRelease` was blocked by lint `InvalidFragmentVersionForActivityResult`:
+  Firebase Messaging → play-services-basement pulled `androidx.fragment` 1.1.0, which
+  breaks `registerForActivityResult`. Fixed by pinning `androidx.fragment:1.8.5`.
+- `dist/panorama-1.1.0-release.aab` (15 MB) is signed with the new key. Its only native lib
+  (`libandroidx.graphics.path.so`, 4 ABIs) is 16 KB-aligned.
+
+---
+
+## 2026-10-26 — Partners plugin 1.1.0: partnership periods
+
+- Each partner has a **start / end date** or **Χωρίς λήξη** (no end date). Statuses are
+  Ενεργός / Προγραμματισμένος / Έληξε / Ανενεργός, with list filters, search, a
+  warning for partnerships ending within 7 days, quick 1/3/6/12-month buttons,
+  and renewal without changing the password. Upgrades in place (DB v2).
+- API: `not_started` / `expired`, each with a dated message. The app shows the message
+  and signs the partner out (`ContributorException.endsSession`). 13/13 tests.
+
+---
+
+## 2026-10-26 — Contributor backend moves to a WordPress plugin
+
+- **New** `wordpress-integration/panorama-partners/`: WordPress admin → Συνεργάτες
+  to add partners with their own passwords and roles (submit / live),
+  deactivate or delete them, receive material (private "Υλικό συνεργατών" posts +
+  Media Library files, or email) and set the YouTube stream key. Passwords are
+  stored as HMAC-SHA256 only. Wrong attempts are throttled per IP, and uploads are
+  validated by content (JPEG/PNG, MP4/M4A).
+- App: `ContributorConfig.ENDPOINT_URL` → `/wp-json/panorama/v1/contributor`;
+  Apps Script redirect handling removed; destination "Google Drive" → "Σύνταξη"
+  (now the default); new messages for throttling and web-server 413.
+- `backend/apps-script/` removed. Its deployment can be deleted in Google Apps Script.
+- Verified: 10/10 `ContributorApiTest`; plugin exercised end-to-end on
+  WordPress 6.8 / PHP 8.3 in Docker; `php -l` on 7.4.
+
+---
+
+## 2026-10-15 — 1.1.0: contributor area (uploads + YouTube live), push completion, store fixes
+
+**Contributor area** (drawer → ΣΥΝΕΡΓΑΤΕΣ), unlocked with a per-person access code:
+- `ui/screens/contributor/`: login, home, submission (title + text, camera,
+  photo library, voice recording, destination Email/Google Drive) and live
+  broadcast (full-screen camera, LIVE/stop, switch camera, exit confirmation).
+- `data/remote/ContributorApi.kt` + `data/local/ContributorSession.kt`: talks to a
+  **Google Apps Script** web app (`backend/apps-script/`, free). It checks codes,
+  emails or saves to Drive, and hands the YouTube stream key only to `live`
+  codes. No password or key is in the app. Handles Apps Script's POST→302→GET.
+  Separate upload HTTP client with long timeouts (`createUploadHttpClient`).
+- `media/` expect/actual: `rememberImagePicker`, `rememberAudioRecorder`,
+  `LiveCameraPreview`. Android: TakePicture + FileProvider, Photo Picker,
+  MediaRecorder, RootEncoder 2.5.9 (JitPack). iOS: UIImagePickerController,
+  PHPicker, AVAudioRecorder, HaishinKit 1.9.9 via `iosApp/iosApp/LiveStreamBridge.swift`
+  (Swift implements the Kotlin `IosLiveStreamBridge`, passed into `MainViewController`).
+- Photos are downscaled to 2048 px JPEG and stripped of metadata (incl. GPS). Uploads are capped at 18 MB.
+- **Ktor 3.0.3 → 3.1.1** so the app and RootEncoder's ktor-network agree.
+  (Newer RootEncoder needs Kotlin 2.2+ or pulls in Ktor 2; see RUNNING.md §4.5.)
+
+**Push notifications** (already FCM, now complete):
+- Added the missing `wordpress-integration/push-on-publish.php` (the docs referenced it, but it wasn't in the repo).
+- Tapping a notification opens the article (`post_id` → `ui/navigation/DeepLinks.kt`;
+  `MainActivity` is now `singleTop` + `onNewIntent`; iOS `didReceive response`).
+
+**Store fixes:** added the missing `iosApp/iosApp/iosApp.entitlements` (referenced
+by the Xcode project, absent from the repo); `UIRequiredDeviceCapabilities` armv7 → arm64;
+camera/mic/photos usage strings; privacy manifest declares contributor data;
+camera/mic `uses-feature required=false`; versionCode 2 / 1.1.0 (iOS build 3);
+privacy policy and App Review notes updated (also dropped a false "dark mode" claim).
+Full evaluation: `STORE-READINESS.md`.
+
+**Verified:** Android `assembleDebug` ✅; `ContributorApiTest` 5/5 ✅; backend logic
+against stubbed Google services ✅; emulator walk-through of all new screens ✅.
+**Not verified:** iOS compile (needs a Mac), a real upload/broadcast (needs the
+deployed backend), the PHP snippet (needs the WordPress host).
+
+---
+
 ## 2026-07-29 — AdMob fully removed
 
 Not a re-disable — deleted outright: `ui/ads/` (`BannerAd.kt` + Android/iOS

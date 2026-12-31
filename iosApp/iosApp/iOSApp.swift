@@ -1,4 +1,5 @@
 import SwiftUI
+import ComposeApp
 import FirebaseCore
 import FirebaseMessaging
 import UserNotifications
@@ -19,7 +20,11 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
         // entirely until a real one is dropped in from the Firebase console
         // (mirrors the Android side, which no-ops the same way without
         // google-services.json).
-        guard Bundle.main.path(forResource: "GoogleService-Info", ofType: "plist") != nil else {
+        // Checks the contents too: CI's compile check bundles an empty placeholder
+        // plist, and FirebaseApp.configure() crashes on one without an app id.
+        guard let path = Bundle.main.path(forResource: "GoogleService-Info", ofType: "plist"),
+              let config = NSDictionary(contentsOfFile: path),
+              config["GOOGLE_APP_ID"] is String else {
             return true
         }
 
@@ -48,6 +53,22 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
         withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
     ) {
         completionHandler([.banner, .sound, .list])
+    }
+
+    // Tapping a "new article" notification opens that article. `post_id` is set by
+    // wordpress-integration/push-on-publish.php; the Kotlin side waits for the splash.
+    func userNotificationCenter(
+        _ center: UNUserNotificationCenter,
+        didReceive response: UNNotificationResponse,
+        withCompletionHandler completionHandler: @escaping () -> Void
+    ) {
+        let userInfo = response.notification.request.content.userInfo
+        if let postId = userInfo["post_id"] as? String {
+            DeepLinks.shared.openArticle(postId: postId)
+        } else if let postId = userInfo["post_id"] as? NSNumber {
+            DeepLinks.shared.openArticle(postId: postId.stringValue)
+        }
+        completionHandler()
     }
 }
 
