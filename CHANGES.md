@@ -5,6 +5,28 @@ behind the key decisions. Newest entries at the top.
 
 ---
 
+## 2026-12-31 — 1.1.1: offline crash fix, "no internet" message, lint clean
+
+- **Crash with no connection (fixed).** `HomeScreenModel.fetch()` started `async {}`
+  children directly in `screenModelScope`. Offline, `getHomeLatest` threw
+  `UnknownHostException`. `runCatching` caught the rethrow from `await()`, but the failed
+  child had already sent the exception up to the scope, which had no handler, so the app
+  crashed on launch. The children now run inside `coroutineScope {}`. Reproduced on the
+  emulator before the fix and verified after it.
+- **Offline message.** New `Connectivity` (ConnectivityManager on Android, NWPathMonitor on
+  iOS) feeds a bottom banner on every screen ("Δεν υπάρχει σύνδεση στο διαδίκτυο") and an
+  offline-specific error text. Home reloads by itself when the connection returns.
+  Adds the `ACCESS_NETWORK_STATE` permission (normal permission, no prompt, no Data
+  safety change).
+- **Lint: 0 errors.** `MissingPermission` on `notify()` now checks `POST_NOTIFICATIONS`
+  first. `onNewToken` subscribes to the topic again. Uses androidx `ExifInterface`.
+  Removed a redundant activity label and an unused color. What's left is "newer version
+  available" warnings, some deliberately pinned (see `libs.versions.toml`), plus RootEncoder's
+  own trust manager.
+- Version **1.1.1** (Android versionCode 3, iOS build 4).
+
+---
+
 ## 2026-10-26 — Play release build 1.1.0 (versionCode 2)
 
 - **New upload key** `upload-keystore-2026-10.jks` (alias `panorama`, RSA 2048, valid

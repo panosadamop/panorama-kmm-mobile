@@ -86,6 +86,7 @@ kotlin {
             implementation(compose.uiTooling)
             implementation(libs.androidx.activity.compose)
             implementation(libs.androidx.fragment)
+            implementation(libs.androidx.exifinterface)
             implementation(libs.ktor.client.okhttp)
             implementation(platform("com.google.firebase:firebase-bom:${libs.versions.firebaseBom.get()}"))
             implementation(libs.firebase.messaging)
@@ -106,8 +107,8 @@ android {
         applicationId = "gr.panoramapolihnitou.app"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
-        versionCode = 2
-        versionName = "1.1.0"
+        versionCode = 3
+        versionName = "1.1.1"
     }
 
     packaging {
