@@ -1,5 +1,7 @@
 package gr.panoramapolihnitou.app
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.MaterialTheme
@@ -25,6 +27,8 @@ import gr.panoramapolihnitou.app.data.local.BookmarkImageCache
 import gr.panoramapolihnitou.app.data.local.PreferencesStore
 import gr.panoramapolihnitou.app.di.AppGraph
 import gr.panoramapolihnitou.app.ui.SplashScreen
+import gr.panoramapolihnitou.app.ui.components.OfflineBanner
+import gr.panoramapolihnitou.app.util.Connectivity
 import gr.panoramapolihnitou.app.ui.navigation.AppDrawer
 import gr.panoramapolihnitou.app.ui.navigation.DeepLinks
 import gr.panoramapolihnitou.app.ui.navigation.DrawerController
@@ -76,10 +80,14 @@ fun App(sharer: Sharer = NoopSharer) {
                 )
             ) {
                 var showSplash by remember { mutableStateOf(true) }
+                val isOnline by Connectivity.isOnline.collectAsState()
                 if (showSplash) {
                     SplashScreen(onFinish = { showSplash = false })
                 } else {
-                    RootNavigation()
+                    Column(Modifier.fillMaxSize()) {
+                        Box(Modifier.weight(1f)) { RootNavigation() }
+                        OfflineBanner(visible = !isOnline)
+                    }
                 }
             }
         }

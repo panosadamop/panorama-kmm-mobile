@@ -49,10 +49,12 @@ If anything about the native functionality isn't visible during review, happy
 to provide a walkthrough video — please let us know via the resolution center.
 ```
 
-**Before submitting:** create a dedicated code for Apple (e.g. `"apple-review-2026"`
-with roles `["submit","live"]`) in `ACCESS_CODES`, replace `<REVIEW_CODE>` above with it, set the
-YouTube stream visibility to **Unlisted** for the review period, and delete the
-code once the app is approved. Put the same code in Play Console → *App access*.
+**Before submitting:** in WordPress → **Συνεργάτες → Νέος συνεργάτης**, create a partner
+named `App Review` with both roles (*Αποστολή υλικού* and *Ζωντανή μετάδοση*) and
+**Χωρίς λήξη**, and replace `<REVIEW_CODE>` above with its password (the partners plugin
+replaced the old Apps Script `ACCESS_CODES`). Set the YouTube stream visibility to
+**Unlisted** for the review period, and delete the partner once the app is approved.
+Put the same password in Play Console → *App access*.
 
 ---
 

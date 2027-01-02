@@ -1,12 +1,16 @@
 package gr.panoramapolihnitou.app.notifications
 
+import android.Manifest
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
+import com.google.firebase.messaging.FirebaseMessaging
 import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
 import gr.panoramapolihnitou.app.MainActivity
@@ -61,7 +65,21 @@ class PanoramaMessagingService : FirebaseMessagingService() {
             .setContentIntent(pendingIntent)
             .build()
 
-        runCatching { NotificationManagerCompat.from(this).notify(id, notification) }
+        // Android 13+: the user may have declined notifications.
+        val canPost = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) ==
+            PackageManager.PERMISSION_GRANTED
+        if (!canPost) return
+        try {
+            NotificationManagerCompat.from(this).notify(id, notification)
+        } catch (_: SecurityException) {
+            // Permission revoked between the check and the call — nothing to show.
+        }
+    }
+
+    /** A rotated FCM token loses its topic subscriptions; subscribe again. */
+    override fun onNewToken(token: String) {
+        runCatching { FirebaseMessaging.getInstance().subscribeToTopic(NEW_ARTICLES_TOPIC) }
     }
 }
 

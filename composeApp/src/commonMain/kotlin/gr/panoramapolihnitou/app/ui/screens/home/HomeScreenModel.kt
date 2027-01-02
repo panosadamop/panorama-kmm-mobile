@@ -7,7 +7,11 @@ import gr.panoramapolihnitou.app.data.model.Article
 import gr.panoramapolihnitou.app.data.repository.ContentRepository
 import gr.panoramapolihnitou.app.ui.UiState
 import gr.panoramapolihnitou.app.ui.toUserMessage
+import gr.panoramapolihnitou.app.util.Connectivity
 import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -43,6 +47,12 @@ class HomeScreenModel(
 
     init {
         load()
+        // Retry automatically once the connection comes back after a failed load.
+        screenModelScope.launch {
+            Connectivity.isOnline.drop(1).filter { it }.collect {
+                if (_state.value is UiState.Error) load()
+            }
+        }
     }
 
     /** Full load — shows the loading spinner (initial load / retry). */
@@ -62,10 +72,15 @@ class HomeScreenModel(
         _endReached.value = false
         screenModelScope.launch {
             runCatching {
-                val featured = async { repository.getFeatured(limit = 6) }
-                val important = async { repository.getImportant(limit = 4) }
-                val latest = async { repository.getHomeLatest(page = 1, perPage = pageSize) }
-                HomeData(featured.await(), important.await(), latest.await())
+                // coroutineScope: a failing child is rethrown here (and caught by
+                // runCatching) instead of escaping to screenModelScope and crashing
+                // the app, e.g. when the device is offline.
+                coroutineScope {
+                    val featured = async { repository.getFeatured(limit = 6) }
+                    val important = async { repository.getImportant(limit = 4) }
+                    val latest = async { repository.getHomeLatest(page = 1, perPage = pageSize) }
+                    HomeData(featured.await(), important.await(), latest.await())
+                }
             }.onSuccess {
                 _endReached.value = it.latest.size < pageSize
                 _state.value = UiState.Success(it)

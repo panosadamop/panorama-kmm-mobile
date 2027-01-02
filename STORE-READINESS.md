@@ -34,7 +34,7 @@ are **no longer accurate**. Submitting them now would be a policy violation.
 - *App access*: "All or some functionality is restricted" → demo code.
 
 **App Store Connect → App Privacy** (matches the updated `PrivacyInfo.xcprivacy`)
-- Photos or Videos, Audio Data, Other User Content: *not linked to identity, not used for tracking, App Functionality*.
+- Photos or Videos, Audio Data, Other User Content: *linked to identity (each submission carries the contributor's name), not used for tracking, App Functionality*.
 - Device ID (push): Firebase's SDK ships its own privacy manifest. Declare it per Firebase's guidance.
 
 ## 3. Checklist by store
